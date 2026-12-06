@@ -157,6 +157,18 @@ td.ok{color:var(--gold)}td.na{color:var(--mute)}
 </div></section>
 
 <style>
+tr.me td{color:var(--gold);font-weight:700}
+.formula{font-size:14px;color:var(--mute);margin:14px 0 0;max-width:70ch}
+</style>
+<section class="band sec" style="padding-top:0"><div class="wrap blur">
+<h2>Só sorteio: 1, 2 ou 3 sorteios por mês</h2>
+<p>Quanto a chance de quem não dá lance cresce com o tempo, no estado atual deste grupo. A cada assembleia o número de cotas na disputa cai, e a chance mensal sobe.</p>
+<div class="card scroll"><table><thead><tr><th>Sorteios por mês</th><th>Próxima assembleia</th><th>Em 12 meses</th><th>Em 24 meses</th><th>Em 60 meses</th><th>50% de chance em</th></tr></thead><tbody id="tbs"></tbody></table></div>
+<div class="card scroll" style="margin-top:14px"><table><thead><tr><th>Chance naquele mês</th><th>Mês 1</th><th>Mês 12</th><th>Mês 24</th><th>Mês 60</th><th>Com 80% do grupo contemplado</th></tr></thead><tbody id="tbm"></tbody></table></div>
+<p class="formula">Cálculo: chance no mês = sorteios ÷ cotas ainda não contempladas. As cotas na disputa caem a cada mês pelo total de contemplações (sorteios + lances do grupo). Chance acumulada = 1 − produto das chances de não ser sorteado em cada mês. A linha em dourado é o número de sorteios informado acima.</p>
+</div></section>
+
+<style>
 .how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
 @media(max-width:760px){.how{grid-template-columns:minmax(0,1fr)}}
 .how h3{font-family:"Playfair Display",serif;font-size:19px;margin:0 0 6px;color:var(--gold)}.how p{margin:0;color:var(--mute);font-size:15px}
@@ -212,6 +224,17 @@ function above(arr,x){let lo=0,hi=arr.length;while(lo<hi){const m=lo+hi>>1;if(ar
 function cum(t,x){if(t<=0)return 0;if(t>=S.M)return 1;return 1-S.G[t]*(x==null?1:above(S.mins[t],x)/N)}
 function needed(T,prob){if(T>=S.M)return 0;const q=(1-prob)/S.G[T];if(q>=1)return 0;let k=N-Math.floor(q*N)-1;if(k<0)k=0;const v=S.mins[T][k];return isFinite(v)?Math.ceil(v*2)/2:null}
 
+function sortOnly(sq){const{p,M,R1}=S;const c=sq+p.l,surv=[1],pm=[0];
+  for(let t=1;t<=M;t++){const R=Math.max(1,R1-c*(t-1));const q=t>=M?1:Math.min(1,sq/R);pm.push(q);surv.push(surv[t-1]*(1-q))}
+  return{acc:t=>t>=M?1:1-surv[Math.max(0,t)],pm:t=>pm[Math.min(Math.max(1,t),M)]}}
+function renderSort(){const{p,M}=S;
+  const cell=(t,f,c)=>t>=M?'<td class="na">encerrado</td>':`<td>${pct(f(t))}</td>`;
+  $('tbs').innerHTML=[1,2,3].map(sq=>{const o=sortOnly(sq);let m50=M;for(let t=1;t<=M;t++)if(o.acc(t)>=.5){m50=t;break}
+    return `<tr class="${sq===Math.round(p.s)?'me':''}"><td>${sq} por mês</td><td>${pct(o.pm(1))}</td>${cell(12,o.acc)}${cell(24,o.acc)}${cell(60,o.acc)}<td>${m50} ${m50===1?'mês':'meses'}</td></tr>`}).join('');
+  $('tbm').innerHTML=[1,2,3].map(sq=>{const o=sortOnly(sq),c=sq+p.l,t80=Math.min(M,Math.floor(.8*S.R1/c)+1);
+    return `<tr class="${sq===Math.round(p.s)?'me':''}"><td>${sq} por mês</td>${[1,12,24,60].map(t=>t>=M||S.R1-c*(t-1)<=1?'<td class="na">encerrado</td>':`<td>${pct(o.pm(t))}</td>`).join('')}<td>${pct(o.pm(t80))} (mês ${t80})</td></tr>`}).join('');
+}
+
 function render(){
   S=simulate();const{p,M}=S,x=p.x;
   $('xr').value=brl(p.carta*x/100);
@@ -231,7 +254,7 @@ function render(){
   $('tb').innerHTML=[6,12,24,36,60].filter(t=>t<M).concat(M<=60?[]:[]).map(t=>{
     const c=v=>v==null?['<td class="na">sem lance</td>','<td class="na">—</td>']:v===0?['<td class="ok">só sorteio</td>','<td class="na">R$ 0</td>']:v>100?['<td class="na">inviável</td>','<td class="na">—</td>']:[`<td>${v.toLocaleString('pt-BR')}%</td>`,`<td>${brl(p.carta*v/100)}</td>`];
     return `<tr><td>${t} meses</td>${c(needed(t,.5)).join('')}${c(needed(t,.8)).join('')}</tr>`}).join('')||'<tr><td colspan="5" class="na">O grupo encerra em menos de 6 meses: todas as cotas serão contempladas.</td></tr>';
-  draw();
+  draw();renderSort();
   const msg=`Olá, Gabriel. Sou ${lead?lead.n:''}. Simulei um consórcio: carta de ${brl(p.carta)}, grupo com ${p.total} cotas, lance de ${x}%. Chance em 12 meses: ${pct(cum(h12,x))}. Quero analisar grupos reais.`;
   $('wa').href='https://wa.me/5541998817220?text='+encodeURIComponent(msg);
 }
